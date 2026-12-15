@@ -25,9 +25,9 @@ bool Gpio::setConfig(const void* drvConfig)
         return false;
 
     const GpioConfig* config = static_cast<const GpioConfig*>(drvConfig);
-    if (!checkConfig(config)) {
+    if (!checkConfig(config))
         return false;
-    }
+
     config_ = *config;
     return true;
 }
@@ -37,9 +37,8 @@ bool Gpio::open()
     if (isOpen())
         return false;
 
-    if (!checkConfig(&config_)) {
+    if (!checkConfig(&config_))
         return false;
-    }
 
     gpio_config_t ioConf = {};
     ioConf.pin_bit_mask =  1 << config_.pin;
@@ -54,6 +53,12 @@ bool Gpio::open()
     ioConf.pull_down_en = GPIO_PULLDOWN_DISABLE;
     ioConf.intr_type = GPIO_INTR_DISABLE;
     gpio_config(&ioConf);
+    if (config_.dir == GpioDir::Output
+        || config_.dir == GpioDir::InputOutput) {
+        const gpio_num_t pin = static_cast<gpio_num_t>(config_.pin);
+        gpio_set_level(pin, 0);
+        gpio_hold_en(pin);
+    }
     setOpened(true);
     return true;
 }
@@ -64,9 +69,7 @@ void Gpio::close()
         const gpio_num_t pin = static_cast<gpio_num_t>(config_.pin);
         if (config_.dir == GpioDir::Output
             || config_.dir == GpioDir::InputOutput) {
-#if (ESP_IDF_VERSION_MAJOR < 5)
             gpio_hold_dis(pin);
-#endif
             gpio_reset_pin(pin);
         }
         setOpened(false);
@@ -81,7 +84,9 @@ void Gpio::set()
     if (config_.dir == GpioDir::Output
         || config_.dir == GpioDir::InputOutput) {
         const gpio_num_t pin = static_cast<gpio_num_t>(config_.pin);
+        gpio_hold_dis(pin);
         gpio_set_level(pin, 1);
+        gpio_hold_en(pin);
     }
 }
 
@@ -93,7 +98,9 @@ void Gpio::reset()
     if (config_.dir == GpioDir::Output
         || config_.dir == GpioDir::InputOutput) {
         const gpio_num_t pin = static_cast<gpio_num_t>(config_.pin);
+        gpio_hold_dis(pin);
         gpio_set_level(pin, 0);
+        gpio_hold_en(pin);
     }
 }
 
